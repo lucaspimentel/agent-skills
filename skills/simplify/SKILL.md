@@ -113,17 +113,17 @@ Report each finding as `path:line`, a one-line summary, and the concrete cost (t
 
 When a subagent or Task tool is available (built into Claude Code; in pi only when an extension provides one) and the scope list covers more than 10 files, dispatch four parallel subagents, one per checklist angle (`simplification`, `reuse`, `efficiency`, `altitude`). Try dispatch targets in this order, stopping before agents with file-edit or write tools (relying on the dispatch's read-only rule when an agent has shell access):
 
-1. A code-review agent (in pi's subagent extension: `reviewer`). Prefer a reviewer over a recon/scout agent whenever one is available.
+1. A code-review agent (in pi's subagent extension: `reviewer`).
 2. A read-only agent (in pi's subagent extension: `scout`; in Claude Code: `Explore`; if an unknown-agent error lists available agents, pick one restricted to read-style tools), only if no reviewer agent is available.
-3. Inline single pass: if neither a delegation tool nor a read-only agent is available, run the single pass yourself.
+3. Inline single pass: if neither applies, run the single pass yourself.
 
-When using a reviewer-tier agent and the delegation tool supports per-task model/effort overrides with a known mid-tier model (for example from the agent list), prefer a balanced/mid-tier model at medium effort for `simplification`, `reuse`, and `efficiency`, pairing model and effort together when required; leave `altitude` on the agent's default or deeper reasoning tier. When falling back to a read-only recon agent, keep its default model unless the user specifies otherwise.
+With a reviewer-tier agent, if the delegation tool supports per-task model/effort overrides and a mid-tier model is known (for example from the agent list), prefer a balanced model at medium effort for `simplification`, `reuse`, and `efficiency` (pairing model and effort together when required), and keep `altitude` at the agent's default or deeper tier. With a recon agent, keep its default model.
 
 Subagents run in isolated context, so each dispatch must be self-contained and include:
 
 - The full `<scope list>` (target, changed files, in-scope line ranges).
 - Its single assigned checklist angle and that angle's definition from Checklist above.
-- **Principles**: include the Principles section above (preserve functionality, apply project standards, enhance clarity, maintain balance, and quality only).
+- **Principles**: include the Principles section above (preserve functionality, apply project standards, enhance clarity, and maintain balance).
 - **Read-only rule**: review only; edit nothing and make no git mutations.
 - **Quality-only rule**: focus strictly on the assigned quality angle; note any bugs, race conditions, or security defects you notice and leave them alone, explicitly overriding a reviewer agent's default bug/security focus.
 - **Scope boundary**: read out-of-scope code for context if needed, but report only in-scope findings and *related* out-of-scope findings (code the changes made dead or redundant, comments the changes made stale, or code whose simplification would directly simplify the changed lines).
