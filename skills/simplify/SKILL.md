@@ -111,6 +111,23 @@ Report each finding as `path:line`, a one-line summary, and the concrete cost (t
 
 ### Large diffs
 
-When a subagent or Task tool is available (built into Claude Code; in pi only when an extension provides one) and the scope list covers more than 10 files, dispatch one subagent per checklist angle (simplification, reuse, efficiency, altitude). Each subagent reads the in-scope files and returns findings in the format above; it edits nothing. Merge the results, deduplicate by mechanism, then apply as in the process above. With no subagent tool, or a smaller scope, run the single pass.
+When a subagent or Task tool is available (built into Claude Code; in pi only when an extension provides one) and the scope list covers more than 10 files, dispatch four parallel subagents, one per checklist angle (`simplification`, `reuse`, `efficiency`, `altitude`). Try dispatch targets in this order, stopping before write-capable agents:
+
+1. A code-review agent (in pi's subagent extension: `reviewer`). Prefer a reviewer over a recon/scout agent whenever one is available.
+2. A read-only agent (in pi's subagent extension: `scout`), only if no reviewer agent is available.
+3. Inline single pass: if no delegation tool or read-only agent is available (or the scope is 10 files or fewer), run the single pass yourself.
+
+When the delegation tool supports per-task model/effort overrides and a suitable mid-tier model is known (for example from the agent list), prefer a balanced/mid-tier model at medium effort for `simplification`, `reuse`, and `efficiency`, pairing model and effort together when the tool requires it (otherwise leave the agent's default). Leave `altitude` on the reviewer agent's default or deeper reasoning tier.
+
+Subagents run in isolated context, so each dispatch must be self-contained and include:
+
+- The full `<scope list>` (target, changed files, in-scope line ranges).
+- Its single assigned checklist angle and that angle's definition from Checklist above.
+- **Read-only rule**: review only; edit nothing and make no git mutations.
+- **Quality-only rule**: focus strictly on the assigned quality angle; note any bugs, race conditions, or security defects you notice and leave them alone, explicitly overriding a reviewer agent's default bug/security focus.
+- **Scope boundary**: read out-of-scope code for context if needed, but report only in-scope findings and *related* out-of-scope findings tied to the in-scope changes.
+- **Finding format**: `path:line`, one-line summary, concrete cost, deduplicated by mechanism, or an explicit no-findings result, explicitly overriding the agent's default review template.
+
+Merge the four results, deduplicate by mechanism, and apply changes through the Process steps above. If any subagent fails, times out, or returns unusable output, cover that angle inline and merge with the surviving results.
 
 Do NOT add new features or change public APIs.
