@@ -19,7 +19,7 @@ If no argument is provided, run the Findings Phase first, then use `ask_user_que
 
 ## Review Steps (all modes)
 
-1. Resolve the repository (`owner/repo`), PR number, and head branch/SHA with `gh pr view`. When reviewing inline (not delegating), also fetch the full diff with `gh pr diff`. If the diff is empty, stop and tell the user.
+1. Resolve the repository (`owner/repo`), PR number, and head SHA with `gh pr view`. When reviewing inline (not delegating), also fetch the full diff with `gh pr diff`. If the diff is empty, stop and tell the user.
 2. Skip generated/vendored files: lock files (`*.lock`, `package-lock.json`, `yarn.lock`), `*.designer.cs`, auto-generated code, vendored dependencies.
 3. For large PRs, prioritize the most-changed files first.
 4. When the local checkout matches the PR (same repo and head commit), read surrounding code and grep callers and tests to catch issues outside the diff hunks; otherwise fall back to PR metadata and diff.
@@ -28,7 +28,7 @@ If no argument is provided, run the Findings Phase first, then use `ask_user_que
 
 ## Delegation
 
-When the host provides a subagent delegation tool, delegate the Findings Phase to a subagent instead of reviewing inline. Resolve the repository (`owner/repo`), PR number, and head branch/SHA from Review Steps step 1 first (do not fetch the full diff in the parent context) so the dispatch can name its target and later flows have the head SHA. Try dispatch targets in this order, skipping any that a prior dispatch error already ruled out; fall back to an inline review under Review Steps only when no rung applies.
+When the host provides a subagent delegation tool, delegate the Findings Phase to a subagent instead of reviewing inline. Resolve the repository (`owner/repo`), PR number, and head SHA from Review Steps step 1 first (do not fetch the full diff in the parent context) so the dispatch can name its target and later flows have the head SHA. Try dispatch targets in this order, skipping any that a prior dispatch error already ruled out; fall back to an inline review under Review Steps only when no rung applies.
 
 1. A reviewer agent: one whose role is code review (in pi's subagent extension: `reviewer`).
 2. A read-only agent: an unknown-agent error lists the available agents; pick one whose toolset is restricted to read-style tools and includes read-only GitHub access (in pi's subagent extension: `scout`).
@@ -80,7 +80,7 @@ Verify the local checkout's `HEAD` matches the PR's `headRefOid` (`git rev-parse
 
 ### Step 2: Select Issues
 
-Use `ask_user_question` / `AskUserQuestion` to let the user pick which issues to fix. For 1 issue, ask a yes/no question (2 options); for 2 or more, use multi-select prompts of 2-4 options each (grouping up to 4 questions per call, avoiding a 1-option remainder such as 4+1 by splitting as 3+2). If none are selected, stop.
+Use `ask_user_question` / `AskUserQuestion` to let the user pick which issues to fix (yes/no for 1 issue; otherwise 2-4 options per multi-select prompt, up to 4 questions per call, splitting e.g. 5 as 3+2 to avoid a 1-option prompt). If none are selected, stop.
 
 ### Step 3: Apply, Verify, and Commit
 
@@ -108,7 +108,7 @@ Fetch existing PR review comments, conversation comments, and review bodies (`pu
 
 ### Step 2: Select Findings to Post
 
-Use `ask_user_question` / `AskUserQuestion` to let the user pick which remaining findings to post (recommend omitting `🟢 LOW` nits unless wanted). For 1 finding, ask a yes/no question (2 options); for 2 or more, use multi-select prompts of 2-4 options each (grouping up to 4 questions per call, avoiding a 1-option remainder such as 4+1 by splitting as 3+2). If none are selected, stop.
+Use `ask_user_question` / `AskUserQuestion` to let the user pick which remaining findings to post (using the same 1-item / 2-4 option batching as Fix Flow Step 2; recommend omitting `🟢 LOW` nits unless wanted). If none are selected, stop.
 
 ### Step 3: Submit Review
 
