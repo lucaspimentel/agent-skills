@@ -5,28 +5,30 @@ argument-hint: "[findings|fix|post]"
 disable-model-invocation: true
 ---
 
-Review a pull request and provide detailed feedback on the changes.
+Review a pull request and provide actionable feedback on the changes.
 
 ## Modes
 
 The skill has three modes, selected by an optional argument:
 
-- `findings` — display review findings only; never modify code or post to GitHub
-- `fix` — display findings, then walk through each issue and apply local fixes as commits
-- `post` — display findings, then post review comments to GitHub via `gh api`
+- `findings`: display review findings only; never modify code or post to GitHub
+- `fix`: display findings, then apply selected local fixes as commits
+- `post`: display findings, then post selected review comments to GitHub via `gh api`
 
-If no argument is provided, run the findings phase first, then use `AskUserQuestion` to ask whether to `fix`, `post`, or `stop`.
+If no argument is provided, run the Findings Phase first, then use `ask_user_question` / `AskUserQuestion` to ask whether to `fix`, `post`, or `stop`.
 
 ## Review Steps (all modes)
 
-1. Fetch PR details and full diff using `gh pr view` and `gh pr diff`. If the diff is empty, stop and tell the user.
-2. Skip generated/vendored files: lock files (`*.lock`, `package-lock.json`, `yarn.lock`), `*.designer.cs`, auto-generated code, vendored dependencies
-3. For large PRs, prioritize the most-changed files first
-4. Focus on actionable issues, not positive feedback
+1. Resolve the repository (`owner/repo`), PR number, and head branch/SHA with `gh pr view`. When reviewing inline (not delegating), also fetch the full diff with `gh pr diff`. If the diff is empty, stop and tell the user.
+2. Skip generated/vendored files: lock files (`*.lock`, `package-lock.json`, `yarn.lock`), `*.designer.cs`, auto-generated code, vendored dependencies.
+3. For large PRs, prioritize the most-changed files first.
+4. When the local checkout matches the PR (same repo and head branch/commit), read surrounding code and grep callers and tests to catch issues outside the diff hunks; otherwise fall back to PR metadata and diff.
+5. Review against: correctness, security, contracts/backwards compatibility, test coverage, PR intent/scope alignment, and design/architecture (duplication, over-engineering, wrong abstraction, dead code).
+6. Focus on actionable issues, not positive feedback.
 
 ## Delegation
 
-When the host provides a subagent delegation tool, delegate the findings phase to a subagent instead of reviewing inline. Resolve the repository and PR number first (Review Steps, step 1) so the dispatch can name its target. Try dispatch targets in this order, skipping any that a prior dispatch error already ruled out; fall back to an inline review under Review Steps only when no rung applies.
+When the host provides a subagent delegation tool, delegate the Findings Phase to a subagent instead of reviewing inline. Resolve only the repository (`owner/repo`) and PR number first (do not fetch the full diff in the parent context) so the dispatch can name its target. Try dispatch targets in this order, skipping any that a prior dispatch error already ruled out; fall back to an inline review under Review Steps only when no rung applies.
 
 1. A reviewer agent: one whose role is code review (in pi's subagent extension: `reviewer`).
 2. A read-only agent: an unknown-agent error lists the available agents; pick one whose toolset is restricted to read-style tools and includes read-only GitHub access (in pi's subagent extension: `scout`).
@@ -37,60 +39,60 @@ When the host provides a subagent delegation tool, delegate the findings phase t
 
 Subagents run in isolated context, so the dispatch must be self-contained. Include:
 
-- The repository (owner/name) and PR number, and an instruction to fetch the PR details and diff itself with its read-only gh tool.
+- The repository (`owner/repo`) and PR number, and an instruction to fetch the PR details and diff itself with its read-only gh tool.
 - The read-only rule: review only, no file modifications, no git mutations, and no writes to GitHub (never `gh api` writes or review posting).
-- The review rules from Review Steps: the generated/vendored skip list and the large-PR prioritization.
-- The full findings contract from the Findings Phase section, restated: the severity emoji labels with their definitions, the sort order, one line per issue with `file_path:line_number` and a brief description, and the no-issues outcome.
+- The review rules from Review Steps: the generated/vendored skip list, large-PR prioritization, local callers/tests lookup when the checkout matches the PR, and the full review criteria.
+- The full findings contract from the Findings Phase section, restated: severity emoji labels with their definitions, sort order, header plus rationale/fix format, and the no-issues outcome.
 
 ### Presenting the result
 
-Relay the subagent's findings verbatim: they are the review output, not raw material to rewrite. Check them against the findings contract before presenting, and repair missing required elements inline if needed (for example, missing severity labels). Everything after the findings phase is always yours: mode selection, `AskUserQuestion`, the Fix Flow, and the Post Flow are never delegated.
+Relay the subagent's findings verbatim: they are the review output, not raw material to rewrite. Check them against the findings contract before presenting, and repair missing required elements inline if needed (for example, missing severity labels). Everything after the Findings Phase is always yours: mode selection, `ask_user_question` / `AskUserQuestion`, Fix Flow, and Post Flow are never delegated.
 
 ## Findings Phase (always run first)
 
-- Display all review findings in the CLI output only
-- Label each comment with a severity emoji: 🔴 CRITICAL, 🟠 HIGH, 🟡 MEDIUM, 🟢 LOW
-- Sort comments by severity (most critical first), then by file path and line number:
+- Display all review findings in CLI output only.
+- Label each issue with a severity emoji: 🔴 CRITICAL, 🟠 HIGH, 🟡 MEDIUM, 🟢 LOW.
+- Sort findings by severity (most critical first), then by file path and line number:
   1. 🔴 **CRITICAL**: Security vulnerabilities, data loss, crashes
-  2. 🟠 **HIGH**: Logic errors, bugs, incorrect behavior
-  3. 🟡 **MEDIUM**: Performance issues, missing error handling
-  4. 🟢 **LOW**: Code style, minor improvements, suggestions
-- Keep the summary concise: one line per issue with severity, `file_path:line_number`, and a brief description
+  2. 🟠 **HIGH**: Logic errors, bugs, incorrect behavior, broken callers, contract or backwards-compatibility breaks
+  3. 🟡 **MEDIUM**: Performance issues, missing error handling, test gaps, PR intent/scope mismatches, design/architecture issues (duplication, over-engineering, wrong abstraction, dead code)
+  4. 🟢 **LOW**: Minor improvements, readability/style suggestions
+- Format each issue as a one-line header (`<emoji> <SEVERITY> file_path:line_number: <short summary>`) followed by 1-2 lines explaining why it is an issue and suggesting a concrete fix.
 
 If no issues were found, say so and stop regardless of mode.
 
 ## After Findings
 
-Behavior after the findings phase depends on the mode:
+Behavior after the Findings Phase depends on the mode:
 
 - **`findings` mode**: stop here.
 - **`fix` mode**: continue to "Fix Flow" below.
 - **`post` mode**: continue to "Post Flow" below.
-- **No mode argument**: use `AskUserQuestion` with options `fix`, `post`, `stop`. Then run the corresponding flow (or stop).
+- **No mode argument**: use `ask_user_question` / `AskUserQuestion` with options `fix`, `post`, `stop`. Then run the corresponding flow (or stop).
 
 ## Fix Flow
 
 DO NOT post any comments to GitHub in this flow.
 
-### Step 1 — Ask About Each Issue
+### Step 1: Verify Branch and Working Tree
 
-For each issue in order, use `AskUserQuestion` to ask what to do. Offer options:
-- **"Fix it"** — investigate and implement a fix
-- **"Skip"** — do nothing for this issue
+Verify the local checkout is on the PR's head branch and the working tree is clean. If not, stop and tell the user.
 
-Collect answers for **all** issues before applying any fixes. Track each answer as `{issue index, severity, file:line, action}`.
+### Step 2: Select Issues
 
-### Step 2 — Apply Fixes
+Use `ask_user_question` / `AskUserQuestion` with multi-select to let the user pick which issues to fix (batch into sequential multi-select prompts of up to 4 options if there are more than 4 issues). If none are selected, stop.
 
-After all answers are collected, work through each "Fix it" issue in order (most critical first):
+### Step 3: Apply, Verify, and Commit
 
-1. Make the code change
-2. Stage and commit the change following the `git-commit` skill conventions (imperative mood, concise subject ≤ 50 chars)
-3. Move to the next "Fix it" issue
+Work through each selected issue in severity order (most critical first):
+
+1. Make the code change.
+2. Run relevant tests or build checks to verify the fix; if verification fails, fix the failure or ask the user instead of committing broken code.
+3. Stage and commit the change following the `git-commit` skill.
 
 Skipped issues are not touched.
 
-### Step 3 — Final Summary
+### Step 4: Final Summary
 
 If any changes were committed, show a summary listing:
 - Issues fixed, with the commit subject for each
@@ -100,13 +102,25 @@ If no changes were made, no summary is needed.
 
 ## Post Flow
 
-- Use `gh api` to create a review with specific line comments
+### Step 1: Deduplicate Against Existing Comments
+
+Fetch existing PR review comments and conversation comments, and exclude any findings already raised on the PR. Note skipped duplicates in CLI output.
+
+### Step 2: Select Findings to Post
+
+Use `ask_user_question` / `AskUserQuestion` with multi-select to let the user pick which remaining findings to post (batch into sequential multi-select prompts of up to 4 options if needed; recommend omitting `🟢 LOW` nits unless wanted). If none are selected, stop.
+
+### Step 3: Submit Review
+
+Post all selected findings in a single review via `gh api`:
+
 - Endpoint: `repos/OWNER/REPO/pulls/PR_NUMBER/reviews`
-- Each comment must specify: `path`, `line` (or `start_line`/`end_line`), `body`
-- Include footer in review body: `"\n\n---\n*Review by an AI agent*"`
-- ALWAYS use event type: `COMMENT`
-- NEVER use `REQUEST_CHANGES` or `APPROVE` — human review required
-- Group related comments under a single review
+- ALWAYS use `event: "COMMENT"`
+- NEVER use `REQUEST_CHANGES` or `APPROVE`; human review is required
+- Set `commit_id` to the PR head SHA
+- Include footer in review `body`: `"\n\n---\n*Review by an AI agent*"`
+- Place diff-hunk findings in `comments[]` with `path`, `line` (or `start_line`/`end_line`), `side` (`RIGHT` for additions/context, `LEFT` for deletions), and `body`
+- Roll any off-diff findings (such as broken callers, missing tests, or cross-file architecture issues) into the top-level review `body` above the footer, since GitHub rejects inline comments outside the diff with HTTP 422
 
 ### Comment body guidelines
 
