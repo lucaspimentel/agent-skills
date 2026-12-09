@@ -11,7 +11,7 @@ Plan the task without changing anything, then present the plan as a handoff prom
 
 Research with read-only tools only: read, grep, glob, and bash commands that only gather context. Do not modify files, do not call write or edit tools, and do not run git mutations until the user approves the plan. The rule binds every agent in the chain: you, and any subagent you dispatch.
 
-Resolve genuine design ambiguity with the user before writing the plan; anything discoverable by reading the code is yours to find, not theirs.
+Resolve genuine design ambiguity that is already known with the user before writing the plan or dispatching; anything discoverable by reading the code is yours to find, not theirs. Ambiguities or contradictions discovered during subagent research belong in an `## Open Questions` section near the top of the plan (with evidence and a recommended answer) rather than silent deviation.
 
 If invoked with no task argument, infer the task from the conversation so far: what the user has been discussing, asking about, or working on. If the intent is ambiguous, ask. If nothing can be inferred, reply with a single sentence asking what to plan.
 
@@ -29,9 +29,9 @@ When the host provides a subagent delegation tool, delegate the whole planning j
 Subagents run in isolated context, so the dispatch must be self-contained. Include:
 
 - The task: verbatim when /plan was called with one, otherwise the inferred task from Planning discipline.
-- The read-only rule: research only, no file modifications, no git mutations.
-- The full output contract from the section below, restated: imperative voice, self-contained, numbered steps with verification criteria, raw Markdown, first line is the plan's first line.
-- An instruction to do its own research with its read tools before writing the plan.
+- Relevant session context: any settled design, scout report, or user decisions already established in this conversation.
+- An instruction to do its own research with its read tools before writing the plan, and to flag any contradiction in supplied context/design in `## Open Questions` with evidence rather than silently deviating.
+- For rungs 2–3 (fallback agents without a built-in planning contract): restate the read-only rule (research only, no file modifications, no git mutations) and the full output contract from the section below (imperative voice, self-contained, numbered steps with verification criteria, raw Markdown, first line is the plan's first line). A dedicated planner agent (rung 1) already defines these.
 
 ### Presenting the result
 
