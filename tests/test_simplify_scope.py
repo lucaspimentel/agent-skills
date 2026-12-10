@@ -308,6 +308,81 @@ class ScopeScriptTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 4, result.stderr)
 
+    def test_default_dirty_unstaged_uses_pending(self) -> None:
+        work = self.standard_repo()
+        self.git("checkout", "-q", "-b", "feature", cwd=work)
+        self.write(work, "src/b.txt", "x\nY\nz\n")
+        self.commit_all(work, "commit on branch")
+        self.write(work, "a.txt", TEN_LINES.replace("2\n", "TWO\n"))
+
+        result = self.scope("default", cwd=work)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Target: pending changes (uncommitted changes present; working tree vs HEAD", result.stdout)
+        self.assertIn("- a.txt (M; changed lines: 2)", result.stdout)
+        self.assertNotIn("src/b.txt", result.stdout)
+
+    def test_default_dirty_staged_uses_pending(self) -> None:
+        work = self.standard_repo()
+        self.write(work, "a.txt", TEN_LINES.replace("2\n", "TWO\n"))
+        self.git("add", "a.txt", cwd=work)
+
+        result = self.scope("default", cwd=work)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Target: pending changes (uncommitted changes present; working tree vs HEAD", result.stdout)
+        self.assertIn("- a.txt (M; changed lines: 2)", result.stdout)
+
+    def test_default_dirty_untracked_uses_pending(self) -> None:
+        work = self.standard_repo()
+        self.write(work, "u.txt", "new\n")
+
+        result = self.scope("default", cwd=work)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Target: pending changes (uncommitted changes present; working tree vs HEAD", result.stdout)
+        self.assertIn("- u.txt (added; entire file is in scope)", result.stdout)
+
+    def test_default_deletion_only_dirty_exits_7(self) -> None:
+        work = self.standard_repo()
+        (work / "src/b.txt").unlink()
+
+        result = self.scope("default", cwd=work)
+
+        self.assertEqual(result.returncode, 7, result.stderr)
+
+    def test_default_dirty_detached_head_uses_pending(self) -> None:
+        work = self.standard_repo()
+        self.git("checkout", "-q", "--detach", "HEAD", cwd=work)
+        self.write(work, "a.txt", TEN_LINES.replace("2\n", "TWO\n"))
+
+        result = self.scope("default", cwd=work)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Target: pending changes (uncommitted changes present; working tree vs HEAD", result.stdout)
+        self.assertIn("- a.txt (M; changed lines: 2)", result.stdout)
+
+    def test_default_dirty_unborn_head_uses_pending(self) -> None:
+        work, _ = self.make_repo()
+        self.write(work, "a.txt", "one\n")
+
+        result = self.scope("default", cwd=work)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Target: pending changes (uncommitted changes present; unborn HEAD; entire tree is new)", result.stdout)
+        self.assertIn("- a.txt (added; entire file is in scope)", result.stdout)
+
+    def test_default_dirty_path_filter(self) -> None:
+        work = self.standard_repo()
+        self.write(work, "a.txt", TEN_LINES.replace("2\n", "TWO\n"))
+        self.write(work, "src/b.txt", "x\nY\nz\n")
+
+        result = self.scope("default", "--path", "a.txt", cwd=work)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("- a.txt (M; changed lines: 2)", result.stdout)
+        self.assertNotIn("src/b.txt", result.stdout)
+
     # -- diff ------------------------------------------------------------
 
     def test_diff_between_commits_uses_changed_lines(self) -> None:

@@ -1,6 +1,6 @@
 ---
 name: simplify
-description: "Quality-only pass over recently changed code: simplify, reuse, and tidy within diff scope, then apply the improvements. Not a bug hunt; use the review-pr skill for correctness. With no argument, reviews the current branch's open PR (or the branch vs the default branch). Accepts 'pending changes', 'last commit', or a free-form description of what to review (paths, commits, ranges)."
+description: "Quality-only pass over recently changed code: simplify, reuse, and tidy within diff scope, then apply the improvements. Not a bug hunt; use the review-pr skill for correctness. With no argument, reviews uncommitted changes if any exist; otherwise the current branch's open PR (or the branch vs the default branch). Accepts 'pending changes', 'last commit', or a free-form description of what to review (paths, commits, ranges)."
 argument-hint: "[pending changes | last commit | <anything>]"
 disable-model-invocation: true
 ---
@@ -15,7 +15,7 @@ When this skill says "ask", use the `ask_user_question` / `AskUserQuestion` tool
 
 Normalize the argument: trim, lowercase, and ignore fillers such as "the" and "my". Then match the **whole** argument:
 
-- empty: **default** target (step 2)
+- empty: **default** target (uncommitted changes if any, otherwise PR/default branch; step 2)
 - `pending changes`: **pending** target
 - `last commit`: **last-commit** target
 - anything else: **free-form** (step 2)
@@ -40,13 +40,13 @@ Pick the mode from step 1; "Free-form arguments" below covers the rest:
 
 Add `--path <p>` (repeatable) to filter a diff target. The script expands whole-file paths itself, resolving them from the current directory (so a relative path still works from a subdirectory); the paths it prints are repository-root relative. Paths outside the repository are rejected (exit 5).
 
-The script prints the scope list: one `Target:` line and one bullet per file. Substitute the whole list for `<scope list>` in step 3, and show the `Target:` line to the user as the resolved target. When PR detection fails, that line says the default branch was used; pass that on. A branch with no PR is not a failure and gets no note.
+The script prints the scope list: one `Target:` line and one bullet per file. Substitute the whole list for `<scope list>` in step 3, and show the `Target:` line to the user as the resolved target. When PR detection fails on a clean tree, that line says the default branch was used; pass that on. A branch with no PR is not a failure and gets no note.
 
 Exit codes to handle:
 
 - `0`: the scope was printed.
 - `2`: usage error. Re-check the invocation against the modes above.
-- `3`: not a git repository, or a detached HEAD for the default target. Stop and tell the user.
+- `3`: not a git repository, or a clean detached HEAD for the default target. Stop and tell the user.
 - `4`: the base or default branch could not be resolved. Stop and tell the user what failed.
 - `5`: a named path does not exist, matches nothing, or lies outside the repository. Stop and tell the user.
 - `6`: a whole-file target matches more than 10 files. The script lists the matches on stderr. Ask whether to include them all, then rerun with `--allow-many`. **Non-interactive:** stop and list the matches.

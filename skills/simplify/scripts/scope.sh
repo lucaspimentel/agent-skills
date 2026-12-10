@@ -18,7 +18,7 @@
 # Exit codes:
 #   0  scope printed
 #   2  usage error
-#   3  not a git repository, or a detached HEAD for the default target
+#   3  not a git repository, or a clean detached HEAD for the default target
 #   4  the base, end, or default branch could not be resolved
 #   5  a named path does not exist, matches nothing, or is outside the repository
 #   6  a whole-file target matches more than MAX_WHOLE_FILES files
@@ -541,24 +541,39 @@ if [[ $MODE == files ]]; then
   exit 0
 fi
 
+has_uncommitted_changes() {
+  local status
+  status=$(git --no-optional-locks status --porcelain --untracked-files=normal "${PATHSPEC[@]}") || return 1
+  [[ -n $status ]]
+}
+
+run_pending() {
+  local prefix=${1:-}
+  if git rev-parse --verify -q HEAD >/dev/null 2>&1; then
+    BASE=$(git rev-parse HEAD)
+    print_target_line "pending changes (${prefix}working tree vs HEAD ${BASE:0:7})"
+  else
+    BASE=$EMPTY_TREE
+    print_target_line "pending changes (${prefix}unborn HEAD; entire tree is new)"
+  fi
+  END=""
+  list_changed_files
+  list_untracked_files
+}
+
 case $MODE in
   default)
-    resolve_default_base
-    print_target_line "$TARGET_DESC"
-    list_changed_files
-    list_untracked_files
+    if has_uncommitted_changes; then
+      run_pending "uncommitted changes present; "
+    else
+      resolve_default_base
+      print_target_line "$TARGET_DESC"
+      list_changed_files
+      list_untracked_files
+    fi
     ;;
   pending)
-    if git rev-parse --verify -q HEAD >/dev/null 2>&1; then
-      BASE=$(git rev-parse HEAD)
-      print_target_line "pending changes (working tree vs HEAD ${BASE:0:7})"
-    else
-      BASE=$EMPTY_TREE
-      print_target_line "pending changes (unborn HEAD; entire tree is new)"
-    fi
-    END=""
-    list_changed_files
-    list_untracked_files
+    run_pending
     ;;
   last-commit)
     git rev-parse --verify -q HEAD >/dev/null 2>&1 || die 4 "no commits to diff"
